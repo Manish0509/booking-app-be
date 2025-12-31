@@ -22,23 +22,28 @@ const Booking = sequelize.define(
     bookingDate: {
       type: DataTypes.DATEONLY,
       allowNull: false,
-      index: true,
+      field: "booking_date",
     },
     bookingType: {
-      type: DataTypes.ENUM("Full Day", "Half Day", "Custom"),
+      // Use enum values that match existing DB values
+      type: DataTypes.ENUM("FULL_DAY", "HALF_DAY", "CUSTOM"),
       allowNull: false,
+      field: "booking_type",
     },
     bookingSlot: {
-      type: DataTypes.ENUM("First Half", "Second Half"),
+      type: DataTypes.ENUM("FIRST_HALF", "SECOND_HALF"),
       allowNull: true,
+      field: "booking_slot",
     },
     bookingFromTime: {
       type: DataTypes.TIME,
       allowNull: true,
+      field: "start_time",
     },
     bookingToTime: {
       type: DataTypes.TIME,
       allowNull: true,
+      field: "end_time",
     },
     userId: {
       type: DataTypes.BIGINT,
@@ -47,23 +52,24 @@ const Booking = sequelize.define(
         model: "users",
         key: "id",
       },
-      index: true,
+      field: "user_id",
     },
   },
   {
     timestamps: true,
     indexes: [
       {
-        fields: ["bookingDate"],
+        // use DB column names here to align with existing table
+        fields: ["booking_date"],
       },
       {
-        fields: ["userId"],
+        fields: ["user_id"],
       },
       {
-        fields: ["bookingDate", "bookingType", "bookingSlot"],
+        fields: ["booking_date", "booking_type", "booking_slot"],
       },
       {
-        fields: ["bookingDate", "bookingFromTime", "bookingToTime"],
+        fields: ["booking_date", "start_time", "end_time"],
       },
     ],
   }

@@ -27,10 +27,12 @@ const User = sequelize.define(
     password: {
       type: DataTypes.STRING,
       allowNull: false,
+      field: "password_hash",
     },
     isVerified: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
+      field: "is_verified",
     },
     verificationToken: {
       type: DataTypes.STRING,
@@ -42,9 +44,9 @@ const User = sequelize.define(
     indexes: [
       {
         unique: true,
-        fields: ['email']
-      }
-    ]
+        fields: ["email"],
+      },
+    ],
   }
 );
 

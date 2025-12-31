@@ -16,7 +16,8 @@ const isTimeOverlapping = (start1, end1, start2, end2) => {
 
 const getTimeSlot = (time) => {
   const [hours] = time.split(":").map(Number);
-  return hours < 12 ? "First Half" : "Second Half";
+  // Return DB enum values for slot
+  return hours < 12 ? "FIRST_HALF" : "SECOND_HALF";
 };
 
 export const createBooking = async (req, res) => {
@@ -38,7 +39,35 @@ export const createBooking = async (req, res) => {
       });
     }
 
-    if (bookingType === "Half Day" && !bookingSlot) {
+    // Normalize incoming booking type/slot from client to DB enum format
+    const normalizeType = (t) => {
+      if (!t) return t;
+      const map = {
+        "Full Day": "FULL_DAY",
+        "Half Day": "HALF_DAY",
+        Custom: "CUSTOM",
+        FULL_DAY: "FULL_DAY",
+        HALF_DAY: "HALF_DAY",
+        CUSTOM: "CUSTOM",
+      };
+      return map[t] || t;
+    };
+
+    const normalizeSlot = (s) => {
+      if (!s) return s;
+      const map = {
+        "First Half": "FIRST_HALF",
+        "Second Half": "SECOND_HALF",
+        FIRST_HALF: "FIRST_HALF",
+        SECOND_HALF: "SECOND_HALF",
+      };
+      return map[s] || s;
+    };
+
+    const bookingTypeNorm = normalizeType(bookingType);
+    const bookingSlotNorm = normalizeSlot(bookingSlot);
+
+    if (bookingTypeNorm === "HALF_DAY" && !bookingSlotNorm) {
       return res
         .status(400)
         .json({ message: "Booking slot is required for Half Day bookings" });
@@ -70,12 +99,12 @@ export const createBooking = async (req, res) => {
     });
 
     for (const existing of existingBookings) {
-      if (existing.bookingType === "Full Day") {
+      if (existing.bookingType === "FULL_DAY") {
         return res.status(409).json({
           message: "A Full Day booking already exists for this date",
         });
       }
-      if (bookingType === "Full Day") {
+      if (bookingTypeNorm === "FULL_DAY") {
         return res.status(409).json({
           message:
             "Cannot create Full Day booking. Other bookings exist for this date",
@@ -83,16 +112,16 @@ export const createBooking = async (req, res) => {
       }
 
       // Rule 2: Half Day booking conflicts
-      if (existing.bookingType === "Half Day") {
+      if (existing.bookingType === "HALF_DAY") {
         if (
-          bookingType === "Half Day" &&
-          existing.bookingSlot === bookingSlot
+          bookingTypeNorm === "HALF_DAY" &&
+          existing.bookingSlot === bookingSlotNorm
         ) {
           return res.status(409).json({
             message: `A ${bookingSlot} booking already exists for this date`,
           });
         }
-        if (bookingType === "Custom") {
+        if (bookingTypeNorm === "CUSTOM") {
           const existingSlot = existing.bookingSlot;
           const newSlot = getTimeSlot(bookingFromTime);
           if (existingSlot === newSlot) {
@@ -104,17 +133,17 @@ export const createBooking = async (req, res) => {
       }
 
       // Rule 3: Custom booking conflicts
-      if (existing.bookingType === "Custom") {
-        if (bookingType === "Half Day") {
+      if (existing.bookingType === "CUSTOM") {
+        if (bookingTypeNorm === "HALF_DAY") {
           // Check if Custom booking overlaps with the requested half day slot
           const existingSlot = getTimeSlot(existing.bookingFromTime);
-          if (existingSlot === bookingSlot) {
+          if (existingSlot === bookingSlotNorm) {
             return res.status(409).json({
               message: `Cannot create ${bookingSlot} booking. Custom booking exists in this slot`,
             });
           }
         }
-        if (bookingType === "Custom") {
+        if (bookingTypeNorm === "CUSTOM") {
           // Check for time overlap
           if (
             isTimeOverlapping(
@@ -130,7 +159,7 @@ export const createBooking = async (req, res) => {
           }
         }
 
-        if (bookingType === "Full Day") {
+        if (bookingTypeNorm === "FULL_DAY") {
           return res.status(409).json({
             message:
               "Cannot create Full Day booking. Custom bookings exist for this date",
@@ -143,10 +172,11 @@ export const createBooking = async (req, res) => {
       customerName,
       customerEmail,
       bookingDate,
-      bookingType,
-      bookingSlot: bookingType === "Half Day" ? bookingSlot : null,
-      bookingFromTime: bookingType === "Custom" ? bookingFromTime : null,
-      bookingToTime: bookingType === "Custom" ? bookingToTime : null,
+      // Store normalized DB enum values
+      bookingType: bookingTypeNorm,
+      bookingSlot: bookingTypeNorm === "HALF_DAY" ? bookingSlotNorm : null,
+      bookingFromTime: bookingTypeNorm === "CUSTOM" ? bookingFromTime : null,
+      bookingToTime: bookingTypeNorm === "CUSTOM" ? bookingToTime : null,
       userId,
     });
 
